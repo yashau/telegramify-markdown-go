@@ -46,3 +46,28 @@ func ExampleConvertAndSplit() {
 	// 1
 	// short message
 }
+
+func ExampleRichify() {
+	msg := tgmd.Richify("# Report\n\n$$E = mc^2$$")
+	fmt.Println(msg.Format())
+	fmt.Println(msg.Markdown)
+	// Output:
+	// markdown
+	// # Report
+	//
+	// $$E = mc^2$$
+}
+
+func ExampleConvertToRichHTML() {
+	msg, err := tgmd.ConvertToRichHTML("- [x] done")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(msg.Format())
+	fmt.Println(msg.HTML)
+	// Output:
+	// html
+	// <ul>
+	// <li><input checked type="checkbox"> done</li>
+	// </ul>
+}

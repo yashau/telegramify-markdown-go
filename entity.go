@@ -1,8 +1,13 @@
-// Package tgmd converts Markdown to Telegram-compatible plain text with MessageEntity objects.
+// Package tgmd converts Markdown to Telegram-compatible plain text with MessageEntity objects
+// and can wrap Bot API 10.1 rich Markdown/HTML as InputRichMessage payloads.
 //
 // Instead of producing MarkdownV2 strings (which require escaping 18 special characters
 // with context-dependent rules), tgmd outputs plain text paired with entity objects that
 // use UTF-16 offsets — matching what the Telegram Bot API expects natively.
+//
+// Rich message helpers intentionally pass supported Markdown/HTML through so
+// Telegram can apply its documented rich parser for headings, lists, tables,
+// media blocks, footnotes, formulas, collapsible blocks, and related features.
 //
 // All functions are safe for concurrent use.
 package tgmd

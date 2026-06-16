@@ -5,7 +5,7 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/eekstunt/telegramify-markdown-go)](https://goreportcard.com/report/github.com/eekstunt/telegramify-markdown-go)
 [![Coverage](https://raw.githubusercontent.com/eekstunt/telegramify-markdown-go/coverage/coverage.svg)](https://github.com/eekstunt/telegramify-markdown-go/actions/workflows/test.yml)
 
-A Go library that converts Markdown to Telegram-compatible plain text with [MessageEntity](https://core.telegram.org/bots/api#messageentity) objects.
+A Go library that converts Markdown to Telegram-compatible plain text with [MessageEntity](https://core.telegram.org/bots/api#messageentity) objects, and can wrap Bot API 10.1 [InputRichMessage](https://core.telegram.org/bots/api#inputrichmessage) payloads.
 
 Uses [goldmark](https://github.com/yuin/goldmark) for Markdown parsing.
 
@@ -30,7 +30,7 @@ Entities: [
 ```
 No markers in the text. No escaping. No parse failures. Telegram applies formatting based on UTF-16 offsets. The complexity shifts to computing offsets correctly — which is deterministic math, not fragile string manipulation.
 
-This library uses the entities approach exclusively.
+This library uses the entities approach for normal messages. For Bot API 10.1 rich messages, it can pass rich Markdown or rich HTML through as an `InputRichMessage` so Telegram applies its documented rich parser.
 
 ## Install
 
@@ -50,7 +50,73 @@ msg := tgmd.Convert("**bold** and *italic*")
 
 // Convert and split into <=4096 UTF-16 unit messages
 msgs := tgmd.ConvertAndSplit(longMarkdown)
+
+// Wrap Bot API 10.1 rich Markdown for sendRichMessage.
+rich := tgmd.Richify(markdown)
+// rich.Markdown = markdown
 ```
+
+## Rich messages
+
+Telegram Bot API 10.1 added rich messages with advanced structured formatting.
+Use `Richify`/`RichifyMarkdown` when you want Telegram to parse rich Markdown
+directly:
+
+```go
+rich := tgmd.Richify(`# Report
+
+| Metric | Value |
+| --- | --- |
+| Speed | **42 ms** |
+
+$$E = mc^2$$`,
+    tgmd.WithRichSkipEntityDetection(true),
+)
+
+if err := rich.Validate(); err != nil {
+    // handle invalid InputRichMessage payload
+}
+```
+
+Use `RichifyHTML` when you already have Telegram-supported rich HTML:
+
+```go
+rich := tgmd.RichifyHTML(`<details open><summary>Status</summary>Ready</details>`)
+```
+
+Use `ConvertToRichHTML` when you want this library to render GitHub Flavored
+Markdown to Telegram rich HTML. Raw HTML is preserved, so Telegram-specific tags
+such as `<tg-spoiler>`, `<tg-reference>`, `<tg-map>`, `<tg-collage>`,
+`<tg-slideshow>`, and `<tg-math-block>` can be embedded in the Markdown source.
+The draft-only `<tg-thinking>` block is also preserved for `sendRichMessageDraft`:
+
+```go
+rich, err := tgmd.ConvertToRichHTML("- [x] done\n\n<tg-thinking>Thinking...</tg-thinking>")
+if err != nil {
+    // handle render error
+}
+```
+
+The send-side payload matches Telegram's `InputRichMessage` fields exactly:
+`html`, `markdown`, `is_rtl`, and `skip_entity_detection`. Exactly one of
+`html` or `markdown` must be set. `InputRichMessageContent` is also provided for
+inline, guest, and Web App query results.
+
+The rich helper constants mirror Telegram's Bot API 10.1 limits:
+
+- `RichMessageMaxLen`: 32768 UTF-8 characters.
+- `RichMessageMaxBlocks`: 500 blocks.
+- `RichMessageMaxNestingLevels`: 16 nested formatting/block levels.
+- `RichMessageMaxMediaAttachments`: 50 total media attachments.
+- `RichMessageMaxTableColumns`: 20 table columns.
+
+Rich Markdown is passed through unchanged so Telegram can support the full
+documented syntax: bold, italic, strikethrough, inline code, marked text,
+spoilers, links, e-mail links, phone links, inline mentions, custom emoji,
+date-time entities, inline and block formulas, headings, paragraphs, code
+blocks, dividers, unordered/ordered/task lists, block quotes, media blocks,
+tables, footnotes, details blocks, collages, slideshows, and arbitrary supported
+rich HTML, including the draft-only `<tg-thinking>` block for streamed drafts.
 
 ### Example with [go-telegram/bot](https://github.com/go-telegram/bot)
 
